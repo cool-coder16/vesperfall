@@ -7,9 +7,9 @@ import { audio } from '../audio/synth';
 
 export type Route =
   | { name: 'title' } | { name: 'auth'; mode?: 'login' | 'signup' | 'reset' } | { name: 'onboard' } | { name: 'home' }
-  | { name: 'campaign' } | { name: 'collection' } | { name: 'decks'; deckId?: string } | { name: 'packs' }
+  | { name: 'campaign' } | { name: 'practice' } | { name: 'collection' } | { name: 'decks'; deckId?: string } | { name: 'packs' }
   | { name: 'profile' } | { name: 'settings' } | { name: 'online'; join?: string } | { name: 'about' }
-  | { name: 'match'; mode: 'bot' | 'online' | 'tutorial'; botId?: string; matchId?: string; deckId?: string };
+  | { name: 'match'; mode: 'bot' | 'practice' | 'online' | 'tutorial'; botId?: string; matchId?: string; deckId?: string };
 
 export const user = signal<User | null | undefined>(undefined); // undefined = unknown yet
 export const profile = signal<Profile | null>(null);
@@ -51,15 +51,15 @@ export function parseHash(h: string): Route {
   switch (parts[0]) {
     case undefined: case '': return { name: 'title' };
     case 'match': {
-      const mode = parts[1] as 'bot' | 'online' | 'tutorial';
-      if (mode === 'bot') return { name: 'match', mode, botId: parts[2], deckId: params.get('deck') ?? undefined };
+      const mode = parts[1] as 'bot' | 'practice' | 'online' | 'tutorial';
+      if (mode === 'bot' || mode === 'practice') return { name: 'match', mode, botId: parts[2], deckId: params.get('deck') ?? undefined };
       if (mode === 'online') return { name: 'match', mode, matchId: parts[2], deckId: params.get('deck') ?? undefined };
       return { name: 'match', mode: 'tutorial' };
     }
     case 'decks': return { name: 'decks', deckId: parts[1] };
     case 'online': return { name: 'online', join: parts[1] };
     case 'auth': return { name: 'auth', mode: parts[1] as any };
-    case 'home': case 'campaign': case 'collection': case 'packs': case 'profile': case 'settings': case 'onboard': case 'about': return { name: parts[0] } as Route;
+    case 'home': case 'campaign': case 'practice': case 'collection': case 'packs': case 'profile': case 'settings': case 'onboard': case 'about': return { name: parts[0] } as Route;
     default: return { name: 'title' };
   }
 }

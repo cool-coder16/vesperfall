@@ -423,3 +423,8 @@ input[type=range] { accent-color: var(--gold); width: 100%; }
   .divider { height: 26px; }
   .action-bar { min-height: 44px; }
 }
+
+/* practice: difficulty pips */
+.difficulty { display: inline-flex; gap: 3px; margin: 4px 0; }
+.difficulty i { width: 14px; height: 6px; border-radius: 3px; background: rgba(255,255,255,0.14); }
+.difficulty i.on { background: var(--gold); box-shadow: 0 0 6px rgba(243, 201, 105, 0.5); }

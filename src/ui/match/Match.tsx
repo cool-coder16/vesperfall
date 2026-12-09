@@ -29,7 +29,7 @@ function orderedDeck(spec: { cards: { cardId: string; level: number }[] }, order
 }
 
 export function Match() {
-  const r = route.value as { name: 'match'; mode: 'bot' | 'online' | 'tutorial'; botId?: string; matchId?: string; deckId?: string };
+  const r = route.value as { name: 'match'; mode: 'bot' | 'practice' | 'online' | 'tutorial'; botId?: string; matchId?: string; deckId?: string };
   const p = profile.value;
   const myIdxRef = useRef<PlayerId>(0);
   const [view, setView] = useState<GameState | null>(null);          // what is displayed
@@ -101,7 +101,7 @@ export function Match() {
     } else {
       bot = BOT_BY_ID[r.botId ?? 'pip'] ?? BOT_BY_ID['pip'];
       const d = p ? (p.decks.find((x) => x.id === r.deckId) ?? p.decks.find((x) => x.id === p.activeDeck) ?? p.decks[0]) : null;
-      myDeck = d && p ? deckToSpec(d, p.collection) : starterDeck('dawn');
+      myDeck = d && p ? deckToSpec(d, p.collection) : starterDeck(r.deckId === 'starter_umbral' ? 'umbral' : 'dawn');
       if (myDeck.cards.length !== RULES.deckSize) myDeck = starterDeck(myDeck.faction === 'umbral' ? 'umbral' : 'dawn');
       botParams.current = paramsForLevel(bot.level);
     }
@@ -162,8 +162,9 @@ export function Match() {
     setTimeout(() => {
       sfx(result === 'win' ? 'victory' : result === 'loss' ? 'defeat' : 'turn');
       if (opp?.bot) { const line = result === 'win' ? opp.bot.lines.lose : opp.bot.lines.win; if (line) setSpeech(line); }
-      setOver({ result, reason, saving: !!p, verified: extra.verified, disputed: extra.disputed });
+      setOver({ result, reason, saving: !!p && r.mode !== 'practice', verified: extra.verified, disputed: extra.disputed });
     }, wait);
+    if (r.mode === 'practice') return; // practice earns nothing and changes no stats
     if (!p) { if (r.mode === 'bot' && result === 'win' && r.botId) recordGuestWin(r.botId); return; }
     const isTut = r.mode === 'tutorial';
     const deckName = r.mode === 'tutorial' ? 'Lantern Primer' : (p.decks.find((d) => d.id === r.deckId) ?? p.decks.find((d) => d.id === p.activeDeck))?.name ?? 'Deck';
@@ -389,8 +390,10 @@ export function Match() {
             {over.rewards && (over.rewards.cinders > 0 || over.rewards.packs > 0 || over.rewards.ratingDelta !== 0) && (
               <p class="reward-line">{over.rewards.firstClear ? 'Chapter cleared! ' : ''}{over.rewards.cinders > 0 && <>+{over.rewards.cinders} <i class="cinder-icon" /> </>}{over.rewards.packs > 0 && <>+{over.rewards.packs} <i class="pack-icon" /> </>}{over.rewards.ratingDelta !== 0 && <>{over.rewards.ratingDelta > 0 ? '+' : ''}{over.rewards.ratingDelta} rating</>}{over.rewards.unlock && <> · Title unlocked: Sunbearer</>}</p>
             )}
-            {!p && <p class="hint">Sign in to keep rewards, progress and a collection.</p>}
+            {r.mode === 'practice' ? <p class="hint">Practice match: no rewards, rating or progress.</p> : !p && <p class="hint">Sign in to keep rewards, progress and a collection.</p>}
             <div class="btn-row" style="justify-content:center">
+              {r.mode === 'practice' && <button class="btn primary" onClick={() => navigate({ name: 'practice' })}>Practice</button>}
+              {r.mode === 'practice' && <button class="btn" onClick={() => { setOver(null); endedRef.current = false; navigate({ name: 'match', mode: 'practice', botId: r.botId ?? 'pip', deckId: r.deckId }); location.reload(); }}>Rematch</button>}
               {r.mode === 'bot' && <button class="btn primary" onClick={() => navigate({ name: 'campaign' })}>Campaign</button>}
               {r.mode === 'bot' && <button class="btn" onClick={() => { setOver(null); endedRef.current = false; navigate({ name: 'match', mode: 'bot', botId: (r.botId ?? 'pip') + '' }); location.reload(); }}>Rematch</button>}
               {r.mode === 'online' && <button class="btn primary" onClick={() => navigate({ name: 'online' })}>Back to lobby</button>}

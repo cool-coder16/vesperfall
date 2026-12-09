@@ -13,12 +13,13 @@ export function TopBar({ title }: { title?: string }) {
       <a class="brand" href={p ? '#/home' : '#/'} onClick={(e) => { e.preventDefault(); navigate({ name: p ? 'home' : 'title' }); }}>VESPERFALL{title ? ` · ${title}` : ''}</a>
       {p ? (
         <nav aria-label="Main">
-          {link('home', 'Hall')}{link('campaign', 'Campaign')}{link('online', 'Online')}{link('decks', 'Decks')}{link('collection', 'Collection')}{link('packs', 'Reliquary')}{link('profile', 'Profile')}{link('settings', 'Settings')}
+          {link('home', 'Hall')}{link('campaign', 'Campaign')}{link('practice', 'Practice')}{link('online', 'Online')}{link('decks', 'Decks')}{link('collection', 'Collection')}{link('packs', 'Reliquary')}{link('profile', 'Profile')}{link('settings', 'Settings')}
           <button onClick={async () => { await logOut(); navigate({ name: 'title' }); }}>Sign out</button>
         </nav>
       ) : (
         <nav aria-label="Main">
           <a href="#/" onClick={(e) => { e.preventDefault(); navigate({ name: 'title' }); }}>Title</a>
+          {link('campaign', 'Campaign')}{link('practice', 'Practice')}
           <a href="#/auth/login" onClick={(e) => { e.preventDefault(); navigate({ name: 'auth', mode: 'login' }); }}>Sign in</a>
           <a href="#/auth/signup" onClick={(e) => { e.preventDefault(); navigate({ name: 'auth', mode: 'signup' }); }}>Create account</a>
         </nav>
