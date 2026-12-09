@@ -25,7 +25,7 @@ export interface Profile {
   settings: Settings; tutorialDone: boolean; titles: string[]; activeMatch?: string | null;
   createdAt?: unknown; dailyClaimedAt?: Timestamp | null; lastRewardAt?: Timestamp | null; lastDustAt?: Timestamp | null;
 }
-export interface MatchRecord { mode: 'bot' | 'online'; opponent: string; opponentId?: string; result: 'win' | 'loss' | 'draw'; turns: number; at: unknown; deck: string; ratingDelta?: number; reason?: string; disputed?: boolean }
+export interface MatchRecord { mode: 'bot' | 'online'; arena?: boolean; opponent: string; opponentId?: string; result: 'win' | 'loss' | 'draw'; turns: number; at: unknown; deck: string; ratingDelta?: number; reason?: string; disputed?: boolean }
 
 export const ECONOMY = {
   starterCinders: 500, starterPacks: 3, packPrice: 150, packSize: 5,
@@ -36,6 +36,14 @@ export const ECONOMY = {
   dustValue: { common: 5, rare: 15, epic: 50, legendary: 200 } as Record<Rarity, number>,
   dustCooldownMs: 3000,
 };
+
+/** Arena stakes: pick the prize before the match; a win pays it out, a loss or draw forfeits it. */
+export type ArenaPrize = 'cinders' | 'reliquary';
+export const ARENA = { minReliquaryLevel: 7 };
+export function arenaPayout(level: number, prize: ArenaPrize): { cinders: number; packs: number } {
+  if (prize === 'reliquary') return { cinders: 0, packs: level >= 11 ? 2 : level >= ARENA.minReliquaryLevel ? 1 : 0 };
+  return { cinders: 20 + 10 * level, packs: 0 };
+}
 
 export const DEFAULT_SETTINGS: Settings = { sfx: 0.9, music: 0.35, reducedMotion: false, showHints: true, animations: 'full' };
 
@@ -190,13 +198,16 @@ export function eloDelta(my: number, their: number, score: 0 | 0.5 | 1, k = 32):
   return Math.max(-50, Math.min(50, Math.round(k * (score - expected))));
 }
 
-export interface MatchOutcome { mode: 'bot' | 'online'; result: 'win' | 'loss' | 'draw'; opponent: string; opponentId?: string; opponentRating?: number; botId?: string; botLevel?: number; botReward?: { cinders: number; packs: number; unlock?: string }; turns: number; deck: string; reason?: string; disputed?: boolean }
+export interface MatchOutcome { mode: 'bot' | 'arena' | 'online'; arenaPrize?: ArenaPrize; result: 'win' | 'loss' | 'draw'; opponent: string; opponentId?: string; opponentRating?: number; botId?: string; botLevel?: number; botReward?: { cinders: number; packs: number; unlock?: string }; turns: number; deck: string; reason?: string; disputed?: boolean }
 
 /** Applies rewards, stats, rating and history for a finished match in a single write (+1 history write). */
 export async function recordMatch(p: Profile, o: MatchOutcome): Promise<{ profile: Profile; rewards: { cinders: number; packs: number; ratingDelta: number; firstClear: boolean; unlock?: string } }> {
   let cinders = 0, packs = 0, ratingDelta = 0, firstClear = false, unlock: string | undefined;
   const next: Profile = { ...p, campaign: { ...p.campaign, beaten: { ...p.campaign.beaten } }, titles: p.titles.slice() };
-  if (o.mode === 'bot') {
+  if (o.mode === 'arena') {
+    if (o.result === 'win') { next.botWins++; ({ cinders, packs } = arenaPayout(o.botLevel ?? 1, o.arenaPrize ?? 'cinders')); }
+    else next.botLosses++;
+  } else if (o.mode === 'bot') {
     if (o.result === 'win') {
       next.botWins++;
       if (o.botId && o.botReward) {
@@ -221,7 +232,8 @@ export async function recordMatch(p: Profile, o: MatchOutcome): Promise<{ profil
   if (cinders > 0 || packs > 0) fields.lastRewardAt = serverTimestamp();
   const batch = writeBatch(fbDb());
   batch.update(userRef(p.uid), fields);
-  const rec: MatchRecord = { mode: o.mode, opponent: o.opponent, result: o.result, turns: o.turns, at: serverTimestamp(), deck: o.deck, ratingDelta };
+  const rec: MatchRecord = { mode: o.mode === 'arena' ? 'bot' : o.mode, opponent: o.opponent, result: o.result, turns: o.turns, at: serverTimestamp(), deck: o.deck, ratingDelta };
+  if (o.mode === 'arena') rec.arena = true;
   if (o.opponentId) rec.opponentId = o.opponentId;
   if (o.reason) rec.reason = o.reason;
   if (o.disputed) rec.disputed = true;

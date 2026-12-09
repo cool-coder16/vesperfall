@@ -6,7 +6,7 @@ import { getCard } from '../../engine/cards';
 import { botNextAction, paramsForLevel, type BotParams } from '../../ai/bot';
 import { BOT_BY_ID, type BotProfile } from '../../ai/bots';
 import { navigate, profile, route, settings, setProfile, toast, user, reducedMotion, recordGuestWin } from '../../state/store';
-import { recordMatch, type MatchOutcome } from '../../firebase/profile';
+import { recordMatch, type ArenaPrize, type MatchOutcome } from '../../firebase/profile';
 import { friendlyError } from '../../firebase/app';
 import { OnlineMatch, TURN_SECONDS, type MatchPlayer } from '../../firebase/online';
 import { CardView, CardBack } from '../Card';
@@ -29,7 +29,7 @@ function orderedDeck(spec: { cards: { cardId: string; level: number }[] }, order
 }
 
 export function Match() {
-  const r = route.value as { name: 'match'; mode: 'bot' | 'practice' | 'online' | 'tutorial'; botId?: string; matchId?: string; deckId?: string };
+  const r = route.value as { name: 'match'; mode: 'bot' | 'practice' | 'arena' | 'online' | 'tutorial'; botId?: string; matchId?: string; deckId?: string; prize?: ArenaPrize };
   const p = profile.value;
   const myIdxRef = useRef<PlayerId>(0);
   const [view, setView] = useState<GameState | null>(null);          // what is displayed
@@ -165,10 +165,13 @@ export function Match() {
       setOver({ result, reason, saving: !!p && r.mode !== 'practice', verified: extra.verified, disputed: extra.disputed });
     }, wait);
     if (r.mode === 'practice') return; // practice earns nothing and changes no stats
+    if (r.mode === 'arena' && !p) return; // the arena pays out of a profile
     if (!p) { if (r.mode === 'bot' && result === 'win' && r.botId) recordGuestWin(r.botId); return; }
     const isTut = r.mode === 'tutorial';
     const deckName = r.mode === 'tutorial' ? 'Lantern Primer' : (p.decks.find((d) => d.id === r.deckId) ?? p.decks.find((d) => d.id === p.activeDeck))?.name ?? 'Deck';
-    const outcome: MatchOutcome = r.mode === 'online'
+    const outcome: MatchOutcome = r.mode === 'arena'
+      ? { mode: 'arena', arenaPrize: r.prize ?? 'cinders', result, opponent: opp?.bot?.name ?? 'Bot', botId: opp?.bot?.id, botLevel: opp?.bot?.level, turns: extra.turns, deck: deckName, reason }
+      : r.mode === 'online'
       ? { mode: 'online', result, opponent: extra.opponent?.name ?? 'Opponent', opponentId: extra.opponent?.uid, opponentRating: extra.opponent?.rating, turns: extra.turns, deck: deckName, reason, disputed: extra.disputed }
       : { mode: 'bot', result, opponent: opp?.bot?.name ?? 'Bot', botId: isTut ? undefined : opp?.bot?.id, botLevel: opp?.bot?.level, botReward: isTut ? undefined : opp?.bot?.reward, turns: extra.turns, deck: deckName, reason };
     try {
@@ -388,12 +391,15 @@ export function Match() {
             </div>
             {over.saving && <div class="spinner" />}
             {over.rewards && (over.rewards.cinders > 0 || over.rewards.packs > 0 || over.rewards.ratingDelta !== 0) && (
-              <p class="reward-line">{over.rewards.firstClear ? 'Chapter cleared! ' : ''}{over.rewards.cinders > 0 && <>+{over.rewards.cinders} <i class="cinder-icon" /> </>}{over.rewards.packs > 0 && <>+{over.rewards.packs} <i class="pack-icon" /> </>}{over.rewards.ratingDelta !== 0 && <>{over.rewards.ratingDelta > 0 ? '+' : ''}{over.rewards.ratingDelta} rating</>}{over.rewards.unlock && <> · Title unlocked: Sunbearer</>}</p>
+              <p class="reward-line">{over.rewards.firstClear ? 'Chapter cleared! ' : r.mode === 'arena' ? 'Arena prize won! ' : ''}{over.rewards.cinders > 0 && <>+{over.rewards.cinders} <i class="cinder-icon" /> </>}{over.rewards.packs > 0 && <>+{over.rewards.packs} <i class="pack-icon" /> </>}{over.rewards.ratingDelta !== 0 && <>{over.rewards.ratingDelta > 0 ? '+' : ''}{over.rewards.ratingDelta} rating</>}{over.rewards.unlock && <> · Title unlocked: Sunbearer</>}</p>
             )}
+            {r.mode === 'arena' && p && over.result !== 'win' && !over.saving && <p class="hint">The stake is forfeit. The arena keeps what it is owed.</p>}
             {r.mode === 'practice' ? <p class="hint">Practice match: no rewards, rating or progress.</p> : !p && <p class="hint">Sign in to keep rewards, progress and a collection.</p>}
             <div class="btn-row" style="justify-content:center">
               {r.mode === 'practice' && <button class="btn primary" onClick={() => navigate({ name: 'practice' })}>Practice</button>}
               {r.mode === 'practice' && <button class="btn" onClick={() => { setOver(null); endedRef.current = false; navigate({ name: 'match', mode: 'practice', botId: r.botId ?? 'pip', deckId: r.deckId }); location.reload(); }}>Rematch</button>}
+              {r.mode === 'arena' && <button class="btn primary" onClick={() => navigate({ name: 'arena' })}>Arena</button>}
+              {r.mode === 'arena' && <button class="btn" onClick={() => { setOver(null); endedRef.current = false; navigate({ name: 'match', mode: 'arena', botId: r.botId ?? 'pip', deckId: r.deckId, prize: r.prize }); location.reload(); }}>Rematch</button>}
               {r.mode === 'bot' && <button class="btn primary" onClick={() => navigate({ name: 'campaign' })}>Campaign</button>}
               {r.mode === 'bot' && <button class="btn" onClick={() => { setOver(null); endedRef.current = false; navigate({ name: 'match', mode: 'bot', botId: (r.botId ?? 'pip') + '' }); location.reload(); }}>Rematch</button>}
               {r.mode === 'online' && <button class="btn primary" onClick={() => navigate({ name: 'online' })}>Back to lobby</button>}

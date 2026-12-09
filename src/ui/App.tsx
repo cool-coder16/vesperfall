@@ -11,6 +11,7 @@ import { Onboard } from './screens/Onboard';
 import { Home } from './screens/Home';
 import { Campaign } from './screens/Campaign';
 import { Practice } from './screens/Practice';
+import { Arena } from './screens/Arena';
 import { Collection } from './screens/Collection';
 import { Decks } from './screens/Decks';
 import { Packs } from './screens/Packs';
@@ -47,7 +48,7 @@ export function App() {
 
   const r = route.value; const u = user.value; const p = profile.value;
   if (u === undefined) return <div class="loading-screen"><Background /><div class="spinner" /><span>Lighting the lanterns…</span></div>;
-  if (r.name === 'match') return <Match key={`${r.mode}-${r.botId ?? r.matchId ?? ''}`} />;
+  if (r.name === 'match') return <Match key={`${r.mode}-${r.botId ?? r.matchId ?? ''}-${r.prize ?? ''}`} />;
   // the campaign and practice are open to guests (starter deck; campaign progress is kept on this device, no rewards)
   const needsAuth = !['title', 'auth', 'about'].includes(r.name) && !((r.name === 'campaign' || r.name === 'practice') && !u);
   let screen: preact.JSX.Element;
@@ -69,6 +70,7 @@ export function App() {
     case 'home': screen = <Home />; break;
     case 'campaign': screen = <Campaign />; break;
     case 'practice': screen = <Practice />; break;
+    case 'arena': screen = <Arena />; break;
     case 'collection': screen = <Collection />; break;
     case 'decks': screen = <Decks />; break;
     case 'packs': screen = <Packs />; break;

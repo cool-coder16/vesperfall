@@ -41,7 +41,7 @@ export function ProfileScreen() {
       <div class="panel">
         <h3 class="mb">Match history</h3>
         {history === null ? <div class="spinner" /> : history.length === 0 ? <p class="muted">No matches yet.</p> : (
-          <div class="history">{history.map((h) => <div key={h.id} class="history-row"><span class={`res ${h.result}`}>{h.result.toUpperCase()}</span><span>{h.mode === 'bot' ? '🤖 ' : '⚔ '}{h.opponent} · {h.deck} · {h.turns} turns{h.reason ? ` · ${h.reason}` : ''}{h.disputed ? ' · disputed' : ''}</span><span class="muted small">{h.ratingDelta ? (h.ratingDelta > 0 ? `+${h.ratingDelta}` : h.ratingDelta) : ''}</span></div>)}</div>
+          <div class="history">{history.map((h) => <div key={h.id} class="history-row"><span class={`res ${h.result}`}>{h.result.toUpperCase()}</span><span>{h.mode === 'bot' ? '🤖 ' : '⚔ '}{h.opponent}{h.arena ? ' (arena)' : ''} · {h.deck} · {h.turns} turns{h.reason ? ` · ${h.reason}` : ''}{h.disputed ? ' · disputed' : ''}</span><span class="muted small">{h.ratingDelta ? (h.ratingDelta > 0 ? `+${h.ratingDelta}` : h.ratingDelta) : ''}</span></div>)}</div>
         )}
       </div>
       <div class="panel">
