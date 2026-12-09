@@ -10,10 +10,14 @@ export function Onboard() {
   const [name, setName] = useState(''); const [avatar, setAvatar] = useState(AVATARS[0].id); const [align, setAlign] = useState<Alignment>('dawn'); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
   const submit = async (e: Event) => {
     e.preventDefault();
-    const v = validUsername(name); if (v) { setErr(v); return; }
+    const v = validUsername(name.trim()); if (v) { setErr(v); return; }
     setBusy(true); setErr('');
-    try { const p = await createProfile(user.value!.uid, name, avatar, align); setProfile(p); sfx('levelup'); navigate({ name: 'home' }); }
-    catch (ex) { setErr(friendlyError(ex).includes('rules') ? 'That name is already taken.' : friendlyError(ex)); }
+    try { const p = await createProfile(user.value!.uid, name.trim(), avatar, align); setProfile(p); sfx('levelup'); navigate({ name: 'home' }); }
+    catch (ex) {
+      const denied = (ex as any)?.code === 'permission-denied';
+      setErr(denied ? 'Your profile could not be saved: the Firebase security rules rejected it. If you run this project, deploy firestore.rules and try again.' : friendlyError(ex));
+      sfx('error');
+    }
     finally { setBusy(false); }
   };
   return (

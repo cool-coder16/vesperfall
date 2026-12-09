@@ -10,11 +10,19 @@ export function TopBar({ title }: { title?: string }) {
   const link = (name: any, label: string) => <a href={`#/${name}`} class={r === name ? 'active' : ''} onClick={(e) => { e.preventDefault(); sfx('click'); navigate({ name }); }}>{label}</a>;
   return (
     <header class="topbar">
-      <a class="brand" href="#/home" onClick={(e) => { e.preventDefault(); navigate({ name: 'home' }); }}>VESPERFALL{title ? ` · ${title}` : ''}</a>
-      <nav aria-label="Main">
-        {link('home', 'Hall')}{link('campaign', 'Campaign')}{link('online', 'Online')}{link('decks', 'Decks')}{link('collection', 'Collection')}{link('packs', 'Reliquary')}{link('profile', 'Profile')}{link('settings', 'Settings')}
-        <button onClick={async () => { await logOut(); navigate({ name: 'title' }); }}>Sign out</button>
-      </nav>
+      <a class="brand" href={p ? '#/home' : '#/'} onClick={(e) => { e.preventDefault(); navigate({ name: p ? 'home' : 'title' }); }}>VESPERFALL{title ? ` · ${title}` : ''}</a>
+      {p ? (
+        <nav aria-label="Main">
+          {link('home', 'Hall')}{link('campaign', 'Campaign')}{link('online', 'Online')}{link('decks', 'Decks')}{link('collection', 'Collection')}{link('packs', 'Reliquary')}{link('profile', 'Profile')}{link('settings', 'Settings')}
+          <button onClick={async () => { await logOut(); navigate({ name: 'title' }); }}>Sign out</button>
+        </nav>
+      ) : (
+        <nav aria-label="Main">
+          <a href="#/" onClick={(e) => { e.preventDefault(); navigate({ name: 'title' }); }}>Title</a>
+          <a href="#/auth/login" onClick={(e) => { e.preventDefault(); navigate({ name: 'auth', mode: 'login' }); }}>Sign in</a>
+          <a href="#/auth/signup" onClick={(e) => { e.preventDefault(); navigate({ name: 'auth', mode: 'signup' }); }}>Create account</a>
+        </nav>
+      )}
       {p && <div class="wallet" aria-label="Wallet"><span title="Cinders"><i class="cinder-icon" />{p.cinders}</span><span title="Unopened reliquaries"><i class="pack-icon" />{p.packs}</span><span title="Rating">★ {p.rating}</span></div>}
     </header>
   );

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { route, user, profile, setProfile, navigate, toast, offlineMode } from '../state/store';
-import { watchAuth } from '../firebase/auth';
+import { watchAuth, logOut } from '../firebase/auth';
 import { loadProfile, localStore } from '../firebase/profile';
 import { firebaseConfigured, friendlyError } from '../firebase/app';
 import { Background } from './Background';
@@ -22,20 +22,24 @@ import { audio } from '../audio/synth';
 
 export function App() {
   const [loadingProfile, setLoadingProfile] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const loadFor = async (uid: string) => {
+    setLoadingProfile(true); setLoadError(null);
+    try {
+      const p = await loadProfile(uid);
+      setProfile(p); offlineMode.value = false;
+    } catch (e) {
+      const cached = localStore.load(uid);
+      if (cached) { setProfile(cached); offlineMode.value = true; toast('Could not reach Firestore; using your last saved progress.', 'error'); }
+      else setLoadError(friendlyError(e)); // do not fall through to Onboard: that would try to create a profile over an existing one
+    } finally { setLoadingProfile(false); }
+  };
   useEffect(() => {
     if (!firebaseConfigured()) { user.value = null; return; }
     return watchAuth(async (u) => {
       user.value = u;
-      if (!u) { setProfile(null); return; }
-      setLoadingProfile(true);
-      try {
-        const p = await loadProfile(u.uid);
-        setProfile(p); offlineMode.value = false;
-      } catch (e) {
-        const cached = localStore.load(u.uid);
-        if (cached) { setProfile(cached); offlineMode.value = true; toast('Could not reach Firestore; using your last saved progress.', 'error'); }
-        else toast(friendlyError(e), 'error');
-      } finally { setLoadingProfile(false); }
+      if (!u) { setProfile(null); setLoadError(null); return; }
+      await loadFor(u.uid);
     });
   }, []);
   useEffect(() => { const start = () => { audio.init(); if (route.value.name !== 'match') audio.playMusic('menu'); }; addEventListener('pointerdown', start, { once: true }); addEventListener('keydown', start, { once: true }); }, []);
@@ -43,10 +47,20 @@ export function App() {
   const r = route.value; const u = user.value; const p = profile.value;
   if (u === undefined) return <div class="loading-screen"><Background /><div class="spinner" /><span>Lighting the lanterns…</span></div>;
   if (r.name === 'match') return <Match key={`${r.mode}-${r.botId ?? r.matchId ?? ''}`} />;
-  const needsAuth = !['title', 'auth', 'about'].includes(r.name);
+  // the campaign is open to guests (starter deck, progress kept on this device, no rewards)
+  const needsAuth = !['title', 'auth', 'about'].includes(r.name) && !(r.name === 'campaign' && !u);
   let screen: preact.JSX.Element;
   if (needsAuth && !u) screen = <Auth />;
-  else if (needsAuth && u && !p) screen = loadingProfile ? <div class="loading-screen"><div class="spinner" /><span>Reading the ledgers…</span></div> : <Onboard />;
+  else if (needsAuth && u && !p) {
+    screen = loadingProfile ? <div class="loading-screen"><div class="spinner" /><span>Reading the ledgers…</span></div>
+      : loadError ? (
+        <main class="screen narrow"><div class="panel" style="margin-top: 8vh">
+          <h2 class="mb">Could not load your profile</h2>
+          <p class="error" role="alert">{loadError}</p>
+          <div class="btn-row"><button class="btn primary" onClick={() => loadFor(u.uid)}>Try again</button><button class="btn" onClick={() => { logOut().then(() => navigate({ name: 'title' })); }}>Sign out</button></div>
+        </div></main>
+      ) : <Onboard />;
+  }
   else switch (r.name) {
     case 'title': screen = <Title />; break;
     case 'auth': screen = <Auth />; break;

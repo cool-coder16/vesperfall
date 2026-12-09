@@ -5,7 +5,7 @@
 // │  is governed by the security rules in firestore.rules and                │
 // │  database.rules.json). Never put service-account keys or secrets here.   │
 // └──────────────────────────────────────────────────────────────────────────┘
-const firebaseConfig = {
+export const firebaseConfig = {
   apiKey: "AIzaSyBEj2ZhlD6ScCOZ-iS1xFVy_El2kT5lTEk",
   authDomain: "vesperfall-9b23c.firebaseapp.com",
   projectId: "vesperfall-9b23c",

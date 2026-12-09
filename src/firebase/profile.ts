@@ -71,13 +71,27 @@ export function validUsername(name: string): string | null {
   return null;
 }
 
-/** Creates the profile and claims the username atomically. Throws if the name is taken. */
+export const USERNAME_TAKEN = 'That name is already taken. Try another.';
+
+/** True when the name is registered to someone other than `uid`. */
+export async function usernameTaken(username: string, uid: string): Promise<boolean> {
+  const snap = await getDoc(doc(fbDb(), 'usernames', username.toLowerCase()));
+  return snap.exists() && snap.data()?.uid !== uid;
+}
+
+/** Creates the profile and claims the username atomically. Throws USERNAME_TAKEN if the name is taken. */
 export async function createProfile(uid: string, username: string, avatar: string, alignment: Alignment): Promise<Profile> {
+  if (await usernameTaken(username, uid)) throw new Error(USERNAME_TAKEN);
   const p = newProfile(uid, username, avatar, alignment);
   const batch = writeBatch(fbDb());
   batch.set(doc(fbDb(), 'usernames', p.usernameLower), { uid });
   batch.set(userRef(uid), { ...p, createdAt: serverTimestamp(), dailyClaimedAt: null, lastRewardAt: null });
-  await batch.commit();
+  try { await batch.commit(); }
+  catch (e) {
+    // Someone may have claimed the name between the check and the write; the rules reject that as permission-denied.
+    if ((e as any)?.code === 'permission-denied' && await usernameTaken(username, uid).catch(() => false)) throw new Error(USERNAME_TAKEN);
+    throw e;
+  }
   return p;
 }
 

@@ -1,24 +1,26 @@
 import { useState } from 'preact/hooks';
-import { navigate, profile } from '../../state/store';
+import { navigate, profile, guestBeaten } from '../../state/store';
 import { TopBar, BotPortrait } from '../Chrome';
 import { BOTS, CHAPTERS, type BotProfile } from '../../ai/bots';
 import { sfx } from '../../audio/synth';
 
 export function Campaign() {
-  const p = profile.value!;
+  const p = profile.value;
+  const beaten_ = p ? p.campaign.beaten : guestBeaten.value;
   const [intro, setIntro] = useState<BotProfile | null>(null);
-  const beatenCount = Object.keys(p.campaign.beaten).length;
-  const unlockedLevel = Math.max(1, ...BOTS.filter((b) => p.campaign.beaten[b.id]).map((b) => b.level + 1));
+  const beatenCount = Object.keys(beaten_).length;
+  const unlockedLevel = Math.max(1, ...BOTS.filter((b) => beaten_[b.id]).map((b) => b.level + 1));
   return (
     <main class="screen narrow">
       <TopBar title="The Long Dusk" />
       <h2 class="mb">The Long Dusk</h2>
       <p class="muted mb">Twelve chapters from the last holdfast of the Vigil to the place where the sun used to be. Each opponent plays differently and each one plays better than the last. Rewards are granted once per chapter; replays pay a smaller purse.</p>
       <p class="hint mb">{beatenCount}/12 chapters cleared.</p>
+      {!p && <p class="hint mb">Playing as a guest with the starter deck: progress stays on this device and no rewards are earned. <a href="#/auth/signup" onClick={(e) => { e.preventDefault(); navigate({ name: 'auth', mode: 'signup' }); }}>Create an account</a> to keep rewards and build your collection.</p>}
       <div class="ladder">
         {BOTS.map((b) => {
           const ch = CHAPTERS.find((c) => c.bot === b.id)!;
-          const beaten = !!p.campaign.beaten[b.id];
+          const beaten = !!beaten_[b.id];
           const locked = b.level > unlockedLevel;
           const current = !beaten && !locked;
           return (
@@ -32,7 +34,7 @@ export function Campaign() {
                 <div class="rewards mt"><span><i class="cinder-icon" /> {b.reward.cinders}</span><span><i class="pack-icon" /> ×{b.reward.packs}</span>{b.reward.unlock && <span class="gold">+ title</span>}{beaten && <span class="muted">(claimed · replay {40})</span>}</div>
               </div>
               <div class="actions"><button class="btn primary" disabled={locked} onClick={() => { sfx('click'); setIntro(b); }}>{beaten ? 'Replay' : locked ? 'Locked' : 'Challenge'}</button></div>
-              {beaten && <span class="check">✓ CLEARED {p.campaign.beaten[b.id] > 1 ? `×${p.campaign.beaten[b.id]}` : ''}</span>}
+              {beaten && <span class="check">✓ CLEARED {beaten_[b.id] > 1 ? `×${beaten_[b.id]}` : ''}</span>}
             </div>
           );
         })}

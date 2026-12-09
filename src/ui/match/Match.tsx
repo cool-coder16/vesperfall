@@ -5,7 +5,7 @@ import { applyAction, canAttack, canBlock, candidates, createGame, hasKw, needsS
 import { getCard } from '../../engine/cards';
 import { botNextAction, paramsForLevel, type BotParams } from '../../ai/bot';
 import { BOT_BY_ID, type BotProfile } from '../../ai/bots';
-import { navigate, profile, route, settings, setProfile, toast, user, reducedMotion } from '../../state/store';
+import { navigate, profile, route, settings, setProfile, toast, user, reducedMotion, recordGuestWin } from '../../state/store';
 import { recordMatch, type MatchOutcome } from '../../firebase/profile';
 import { friendlyError } from '../../firebase/app';
 import { OnlineMatch, TURN_SECONDS, type MatchPlayer } from '../../firebase/online';
@@ -164,7 +164,7 @@ export function Match() {
       if (opp?.bot) { const line = result === 'win' ? opp.bot.lines.lose : opp.bot.lines.win; if (line) setSpeech(line); }
       setOver({ result, reason, saving: !!p, verified: extra.verified, disputed: extra.disputed });
     }, wait);
-    if (!p) return;
+    if (!p) { if (r.mode === 'bot' && result === 'win' && r.botId) recordGuestWin(r.botId); return; }
     const isTut = r.mode === 'tutorial';
     const deckName = r.mode === 'tutorial' ? 'Lantern Primer' : (p.decks.find((d) => d.id === r.deckId) ?? p.decks.find((d) => d.id === p.activeDeck))?.name ?? 'Deck';
     const outcome: MatchOutcome = r.mode === 'online'
@@ -394,7 +394,8 @@ export function Match() {
               {r.mode === 'bot' && <button class="btn primary" onClick={() => navigate({ name: 'campaign' })}>Campaign</button>}
               {r.mode === 'bot' && <button class="btn" onClick={() => { setOver(null); endedRef.current = false; navigate({ name: 'match', mode: 'bot', botId: (r.botId ?? 'pip') + '' }); location.reload(); }}>Rematch</button>}
               {r.mode === 'online' && <button class="btn primary" onClick={() => navigate({ name: 'online' })}>Back to lobby</button>}
-              {r.mode === 'tutorial' && <button class="btn primary" onClick={() => navigate(p ? { name: 'home' } : { name: 'auth', mode: 'signup' })}>{p ? 'To the Hall' : 'Create an account'}</button>}
+              {r.mode === 'tutorial' && <button class="btn primary" onClick={() => navigate(p ? { name: 'home' } : { name: 'campaign' })}>{p ? 'To the Hall' : 'Play the campaign'}</button>}
+              {r.mode === 'tutorial' && !p && <button class="btn" onClick={() => navigate({ name: 'auth', mode: 'signup' })}>Create an account</button>}
               <button class="btn ghost" onClick={() => navigate(p ? { name: 'home' } : { name: 'title' })}>Home</button>
             </div>
           </div>

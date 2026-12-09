@@ -14,9 +14,9 @@ export function Auth() {
   };
   const submit = (e: Event) => {
     e.preventDefault();
-    if (mode === 'reset') return run(async () => { await resetPassword(email); toast('Password reset email sent.'); navigate({ name: 'auth', mode: 'login' }); });
-    if (mode === 'signup') return run(async () => { await signUpEmail(email, pw); toast('Account created. We sent you a verification email.'); });
-    return run(() => signInEmail(email, pw));
+    if (mode === 'reset') return run(async () => { await resetPassword(email.trim()); toast('Password reset email sent.'); navigate({ name: 'auth', mode: 'login' }); });
+    if (mode === 'signup') return run(async () => { const { verificationSent } = await signUpEmail(email.trim(), pw); toast(verificationSent ? 'Account created. We sent you a verification email.' : 'Account created. The verification email could not be sent; you can resend it from your profile.'); });
+    return run(() => signInEmail(email.trim(), pw));
   };
   if (user.value) { navigate({ name: 'home' }); return null; }
   return (
@@ -37,7 +37,7 @@ export function Auth() {
           {mode === 'login' && <>New here? <a href="#/auth/signup" onClick={(e) => { e.preventDefault(); navigate({ name: 'auth', mode: 'signup' }); }}>Create an account</a> · <a href="#/auth/reset" onClick={(e) => { e.preventDefault(); navigate({ name: 'auth', mode: 'reset' }); }}>Forgot password</a></>}
           {mode !== 'login' && <a href="#/auth/login" onClick={(e) => { e.preventDefault(); navigate({ name: 'auth', mode: 'login' }); }}>Back to sign in</a>}
         </p>
-        <p class="hint small"><a href="#/" onClick={(e) => { e.preventDefault(); navigate({ name: 'title' }); }}>← Title</a></p>
+        <p class="hint small"><a href="#/campaign" onClick={(e) => { e.preventDefault(); navigate({ name: 'campaign' }); }}>Play the campaign without an account</a> · <a href="#/" onClick={(e) => { e.preventDefault(); navigate({ name: 'title' }); }}>← Title</a></p>
       </div>
     </main>
   );

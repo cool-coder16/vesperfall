@@ -8,10 +8,11 @@ import { fbAuth } from './app';
 export function watchAuth(cb: (u: User | null) => void): () => void {
   return onAuthStateChanged(fbAuth(), cb);
 }
-export async function signUpEmail(email: string, password: string): Promise<User> {
+export async function signUpEmail(email: string, password: string): Promise<{ user: User; verificationSent: boolean }> {
   const cred = await createUserWithEmailAndPassword(fbAuth(), email, password);
-  try { await sendEmailVerification(cred.user); } catch { /* verification mail is best-effort */ }
-  return cred.user;
+  let verificationSent = true;
+  try { await sendEmailVerification(cred.user); } catch { verificationSent = false; /* best-effort: the account exists either way */ }
+  return { user: cred.user, verificationSent };
 }
 export async function signInEmail(email: string, password: string): Promise<User> {
   return (await signInWithEmailAndPassword(fbAuth(), email, password)).user;

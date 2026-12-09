@@ -52,7 +52,24 @@ export function friendlyError(e: unknown): string {
     'auth/popup-closed-by-user': 'The sign-in window was closed.',
     'auth/requires-recent-login': 'Please sign in again before doing that.',
     'auth/too-many-requests': 'Too many attempts. Wait a moment and try again.',
-    'auth/unauthorized-domain': 'This domain is not authorised for sign-in in the Firebase project.',
+    'auth/unauthorized-domain': 'This domain is not authorised for sign-in in the Firebase project (Authentication → Settings → Authorized domains).',
+    'auth/operation-not-allowed': 'This sign-in method is not enabled in the Firebase project (Authentication → Sign-in method).',
+    'auth/missing-email': 'Enter your email address.',
+    'auth/missing-password': 'Enter a password.',
+    'auth/user-disabled': 'This account has been disabled.',
+    'auth/popup-blocked': 'Your browser blocked the sign-in window. Allow pop-ups for this site and try again.',
+    'auth/cancelled-popup-request': 'The sign-in window was closed.',
+    'auth/account-exists-with-different-credential': 'An account with this email already exists with a different sign-in method. Sign in with that method instead.',
+    'auth/invalid-api-key': 'The Firebase API key is invalid. Check src/firebase/config.ts.',
+    'auth/api-key-not-valid.-please-pass-a-valid-api-key.': 'The Firebase API key is invalid. Check src/firebase/config.ts.',
+    'auth/configuration-not-found': 'Authentication is not set up in the Firebase project yet (Authentication → Get started).',
+    'auth/network-request-failed': 'Network problem. Check your connection and try again.',
+    'auth/internal-error': 'Firebase had an internal error. Try again in a moment.',
+    'auth/web-storage-unsupported': 'Your browser is blocking storage, which sign-in needs. Allow cookies and site data for this site.',
   };
-  return known[code] ?? msg.replace(/^Firebase: /, '').replace(/\(auth\/.*\)\.?$/, '').trim();
+  if (known[code]) return known[code];
+  // Unknown Firebase error: keep the code visible instead of collapsing it to an empty string.
+  const cleaned = msg.replace(/^Firebase: /, '').replace(/\s*\((auth\/[^)]*)\)\.?$/, '').trim();
+  if (/^auth\//.test(code)) return `${cleaned && cleaned !== 'Error' ? cleaned : 'Sign-in failed'} (${code})`;
+  return cleaned || 'Something went wrong. Please try again.';
 }

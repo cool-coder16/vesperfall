@@ -70,6 +70,18 @@ try {
   if (redirect) { sessionStorage.removeItem('vf-redirect'); const r = parseHash(redirect.startsWith('#') ? redirect : '#' + redirect); route.value = r; history.replaceState(null, '', toHash(r)); }
 } catch { /* ignore */ }
 
+// Guests (no account) can play the campaign; their cleared chapters live only in this browser and earn no rewards.
+const GUEST_KEY = 'vf-guest-beaten';
+function loadGuestBeaten(): Record<string, number> {
+  try { const s = localStorage.getItem(GUEST_KEY); return s ? JSON.parse(s) : {}; } catch { return {}; }
+}
+export const guestBeaten = signal<Record<string, number>>(loadGuestBeaten());
+export function recordGuestWin(botId: string) {
+  const next = { ...guestBeaten.value, [botId]: (guestBeaten.value[botId] ?? 0) + 1 };
+  guestBeaten.value = next;
+  try { localStorage.setItem(GUEST_KEY, JSON.stringify(next)); } catch { /* ignore */ }
+}
+
 function loadLocalSettings(): Settings {
   try { const s = localStorage.getItem('vf-settings'); return s ? { ...DEFAULT_SETTINGS, ...JSON.parse(s) } : DEFAULT_SETTINGS; } catch { return DEFAULT_SETTINGS; }
 }
