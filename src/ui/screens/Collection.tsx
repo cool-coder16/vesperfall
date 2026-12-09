@@ -5,13 +5,24 @@ import { CardView } from '../Card';
 import { COLLECTIBLE_CARDS, getCard } from '../../engine/cards';
 import { canUpgrade, upgradeCard, dustCard, ECONOMY } from '../../firebase/profile';
 import { friendlyError } from '../../firebase/app';
-import { LEVEL_NAMES } from '../../engine/levels';
+import { LEVEL_NAMES, upgradeCost } from '../../engine/levels';
 import { sfx } from '../../audio/synth';
 import type { Faction, Rarity, CardType } from '../../engine/types';
 
-export interface Filters { q: string; faction: Faction | 'all'; rarity: Rarity | 'all'; type: CardType | 'all'; owned: 'all' | 'owned' | 'missing'; cost: number | 'all'; sort: 'cost' | 'name' | 'rarity' | 'level' }
+export interface Filters { q: string; faction: Faction | 'all'; rarity: Rarity | 'all'; type: CardType | 'all'; owned: 'all' | 'owned' | 'missing'; cost: number | 'all'; sort: 'cost' | 'name' | 'rarity' | 'level' | 'levelup' }
 export const DEFAULT_FILTERS: Filters = { q: '', faction: 'all', rarity: 'all', type: 'all', owned: 'all', cost: 'all', sort: 'cost' };
 const RARITY_ORDER: Record<Rarity, number> = { common: 0, rare: 1, epic: 2, legendary: 3 };
+
+/**
+ * Spare copies still needed for the next level (ignores cinders on purpose). One copy always stays behind,
+ * so the spares are count - 1. Unowned and max-level cards have no next level and return null.
+ */
+export function copiesToLevelUp(cardId: string, collection: Record<string, { count: number; level: number }>): { needed: number; have: number; missing: number } | null {
+  const e = collection[cardId]; if (!e) return null;
+  const cost = upgradeCost(getCard(cardId).rarity, e.level); if (!cost) return null;
+  const have = Math.max(0, e.count - 1);
+  return { needed: cost.cards, have, missing: Math.max(0, cost.cards - have) };
+}
 
 export function applyFilters(f: Filters, collection: Record<string, { count: number; level: number }>, restrictFaction?: Faction) {
   const q = f.q.trim().toLowerCase();
@@ -27,6 +38,12 @@ export function applyFilters(f: Filters, collection: Record<string, { count: num
     if (q && !(c.name.toLowerCase().includes(q) || c.text.toLowerCase().includes(q) || (c.tribe ?? '').toLowerCase().includes(q) || (c.keywords ?? []).some((k) => k.includes(q)))) return false;
     return true;
   }).sort((a, b) => {
+    if (f.sort === 'levelup') {
+      // fewest copies still missing first; then the furthest along (have/needed); cards with no next level go last
+      const x = copiesToLevelUp(a.id, collection), y = copiesToLevelUp(b.id, collection);
+      if (!x || !y) return x ? -1 : y ? 1 : a.cost - b.cost || a.name.localeCompare(b.name);
+      return x.missing - y.missing || y.have / y.needed - x.have / x.needed || a.cost - b.cost || a.name.localeCompare(b.name);
+    }
     if (f.sort === 'name') return a.name.localeCompare(b.name);
     if (f.sort === 'rarity') return RARITY_ORDER[b.rarity] - RARITY_ORDER[a.rarity] || a.cost - b.cost;
     if (f.sort === 'level') return (collection[b.id]?.level ?? 0) - (collection[a.id]?.level ?? 0) || a.cost - b.cost;
@@ -44,7 +61,7 @@ export function FilterBar({ f, set, showOwned = true }: { f: Filters; set: (f: F
       {(['common', 'rare', 'epic', 'legendary'] as const).map((x) => chip(f.rarity === x, x, () => set({ ...f, rarity: f.rarity === x ? 'all' : x })))}
       {[1, 2, 3, 4, 5, 6, 7].map((c) => chip(f.cost === c, c === 7 ? '7+' : String(c), () => set({ ...f, cost: f.cost === c ? 'all' : c })))}
       {showOwned && (['owned', 'missing'] as const).map((x) => chip(f.owned === x, x, () => set({ ...f, owned: f.owned === x ? 'all' : x })))}
-      <select value={f.sort} onChange={(e) => set({ ...f, sort: (e.target as HTMLSelectElement).value as any })} aria-label="Sort"><option value="cost">Sort: cost</option><option value="name">Sort: name</option><option value="rarity">Sort: rarity</option><option value="level">Sort: level</option></select>
+      <select value={f.sort} onChange={(e) => set({ ...f, sort: (e.target as HTMLSelectElement).value as any })} aria-label="Sort"><option value="cost">Sort: cost</option><option value="name">Sort: name</option><option value="rarity">Sort: rarity</option><option value="level">Sort: level</option><option value="levelup">Sort: closest to level-up</option></select>
     </div>
   );
 }
@@ -71,6 +88,7 @@ export function Collection() {
       <div class="card-grid">
         {cards.map((c) => { const e = p.collection[c.id]; return <CardView key={c.id} cardId={c.id} level={e?.level ?? 1} count={e?.count} dimmed={!e} onClick={() => { sfx('click'); setSel(c.id); }} tabIndex={0} onKeyDown={(ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); setSel(c.id); } }} />; })}
       </div>
+      {f.sort === 'levelup' && cards.length > 0 && <p class="hint mt">Sorted by spare copies still needed for the next level (one copy always stays behind; cinders are not counted). Cards you don't own or that are at max level come last.</p>}
       {cards.length === 0 && <p class="center muted mt">No cards match those filters.</p>}
       {sel && <CardDetail cardId={sel} onClose={() => setSel(null)} onUpgrade={doUpgrade} onDust={doDust} />}
     </main>
