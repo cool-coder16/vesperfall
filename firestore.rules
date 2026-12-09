@@ -64,21 +64,24 @@ service cloud.firestore {
     function dailyUnchanged() {
       return request.resource.data.get('dailyClaimedAt', null) == resource.data.get('dailyClaimedAt', null);
     }
+    function lastDustUnchanged() {
+      return request.resource.data.get('lastDustAt', null) == resource.data.get('lastDustAt', null);
+    }
 
     // Spending: cinders may only go down; packs may rise only by what was paid for (150 each).
     function spending() {
       let d = request.resource.data; let o = resource.data;
       return d.cinders <= o.cinders && (d.packs - o.packs) * 150 <= (o.cinders - d.cinders)
-        && lastRewardUnchanged() && dailyUnchanged();
+        && lastRewardUnchanged() && dailyUnchanged() && lastDustUnchanged();
     }
 
-    // Rewards (match results, dusting): bounded and throttled to one grant per 45 seconds.
+    // Rewards (match results): bounded and throttled to one grant per 45 seconds.
     function reward() {
       let d = request.resource.data; let o = resource.data;
       return d.lastRewardAt == request.time
         && (o.get('lastRewardAt', null) == null || o.lastRewardAt + duration.value(45, 's') <= request.time)
         && d.cinders - o.cinders <= 1500 && d.packs - o.packs <= 5
-        && dailyUnchanged();
+        && dailyUnchanged() && lastDustUnchanged();
     }
 
     // Daily vigil reward: once every 20 hours.
@@ -87,11 +90,24 @@ service cloud.firestore {
       return d.dailyClaimedAt == request.time
         && (o.get('dailyClaimedAt', null) == null || o.dailyClaimedAt + duration.value(20, 'h') <= request.time)
         && d.cinders - o.cinders <= 100 && d.packs - o.packs <= 1
-        && lastRewardUnchanged();
+        && lastRewardUnchanged() && lastDustUnchanged();
+    }
+
+    // Dusting a spare card: only cinders and the collection change, exactly one collection entry is touched,
+    // the gain is at most a legendary's dust value (200), and writes are spaced 3 seconds apart. It has its own
+    // cooldown so it neither competes with match rewards nor lets a client dust in a tight loop.
+    function dust() {
+      let d = request.resource.data; let o = resource.data;
+      let c = d.collection.diff(o.collection);
+      return d.diff(o).affectedKeys().hasOnly(['cinders', 'collection', 'lastDustAt'])
+        && d.lastDustAt == request.time
+        && (o.get('lastDustAt', null) == null || o.lastDustAt + duration.value(3, 's') <= request.time)
+        && d.cinders > o.cinders && d.cinders - o.cinders <= 200
+        && c.affectedKeys().size() == 1 && c.changedKeys().size() == 1;
     }
 
     function validUpdate() {
-      return unchangedIdentity() && sane() && ratingBounded() && (spending() || reward() || daily());
+      return unchangedIdentity() && sane() && ratingBounded() && (spending() || reward() || daily() || dust());
     }
   }
 }

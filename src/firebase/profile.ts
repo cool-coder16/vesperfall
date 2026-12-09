@@ -23,7 +23,7 @@ export interface Profile {
   collection: Record<string, { count: number; level: number }>;
   decks: Deck[]; activeDeck: string;
   settings: Settings; tutorialDone: boolean; titles: string[]; activeMatch?: string | null;
-  createdAt?: unknown; dailyClaimedAt?: Timestamp | null; lastRewardAt?: Timestamp | null;
+  createdAt?: unknown; dailyClaimedAt?: Timestamp | null; lastRewardAt?: Timestamp | null; lastDustAt?: Timestamp | null;
 }
 export interface MatchRecord { mode: 'bot' | 'online'; opponent: string; opponentId?: string; result: 'win' | 'loss' | 'draw'; turns: number; at: unknown; deck: string; ratingDelta?: number; reason?: string; disputed?: boolean }
 
@@ -34,6 +34,7 @@ export const ECONOMY = {
   maxRewardCinders: 1500, maxRewardPacks: 5, rewardCooldownSeconds: 45,
   rarityWeights: { common: 0.70, rare: 0.22, epic: 0.065, legendary: 0.015 } as Record<Rarity, number>,
   dustValue: { common: 5, rare: 15, epic: 50, legendary: 200 } as Record<Rarity, number>,
+  dustCooldownMs: 3000,
 };
 
 export const DEFAULT_SETTINGS: Settings = { sfx: 0.9, music: 0.35, reducedMotion: false, showHints: true, animations: 'full' };
@@ -169,12 +170,16 @@ export async function upgradeCard(p: Profile, cardId: string): Promise<Profile> 
   await updateDoc(userRef(p.uid), { cinders: next.cinders, collection });
   return next;
 }
+let lastDustCommit = 0;
 export async function dustCard(p: Profile, cardId: string): Promise<Profile> {
   const entry = p.collection[cardId]; if (!entry || entry.count <= 1) throw new Error('Keep at least one copy');
   const collection = { ...p.collection, [cardId]: { ...entry, count: entry.count - 1 } };
   const next = { ...p, cinders: p.cinders + ECONOMY.dustValue[getCard(cardId).rarity], collection };
-  // dusting is a cinders increase: it goes through the throttled reward path
-  await updateDoc(userRef(p.uid), { cinders: next.cinders, collection, lastRewardAt: serverTimestamp() });
+  // the rules space dust writes ≥ 3 s apart (lastDustAt); wait out the remainder so rapid clicks queue instead of failing
+  const wait = lastDustCommit + ECONOMY.dustCooldownMs + 250 - Date.now();
+  if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+  await updateDoc(userRef(p.uid), { cinders: next.cinders, collection, lastDustAt: serverTimestamp() });
+  lastDustCommit = Date.now();
   return next;
 }
 

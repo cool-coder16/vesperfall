@@ -73,6 +73,44 @@ describe('Firestore rules: profiles', () => {
     await assertFails(updateDoc(doc(db, 'users', 'alice'), { cinders: 2000 + 100, lastRewardAt: serverTimestamp() })); // too soon
     await assertFails(updateDoc(doc(db, 'users', 'alice'), { cinders: 2000 + 1501, lastRewardAt: serverTimestamp() })); // too much
   });
+  describe('dusting', () => {
+    const starter = newProfile('alice', 'Alice_1', 'av_knight', 'dawn');
+    const dust = (id: string, gain: number, cinders = 500) => ({
+      cinders: cinders + gain,
+      collection: { ...starter.collection, [id]: { ...starter.collection[id], count: starter.collection[id].count - 1 } },
+      lastDustAt: serverTimestamp(),
+    });
+    it('dusting works right after a match reward (the reward throttle does not apply)', async () => {
+      await createAlice();
+      const db = alice().firestore();
+      await assertSucceeds(updateDoc(doc(db, 'users', 'alice'), { cinders: 580, lastRewardAt: serverTimestamp() })); // match win
+      await assertSucceeds(updateDoc(doc(db, 'users', 'alice'), dust('d_acolyte', 5, 580)));
+    });
+    it('dusting is bounded, one card per write, and on its own short cooldown', async () => {
+      await createAlice();
+      const db = alice().firestore();
+      await assertFails(updateDoc(doc(db, 'users', 'alice'), dust('d_acolyte', 201)));            // more than a legendary is worth
+      await assertFails(updateDoc(doc(db, 'users', 'alice'), {                                    // two cards in one write
+        ...dust('d_acolyte', 10),
+        collection: { ...starter.collection, d_acolyte: { count: 1, level: 1 }, d_squire: { count: 1, level: 1 } },
+      }));
+      await assertSucceeds(updateDoc(doc(db, 'users', 'alice'), dust('d_acolyte', 5)));
+      // second dust builds on the first (acolyte already at 1 copy)
+      const second = {
+        cinders: 510, lastDustAt: serverTimestamp(),
+        collection: { ...starter.collection, d_acolyte: { count: 1, level: 1 }, d_squire: { count: 1, level: 1 } },
+      };
+      await assertFails(updateDoc(doc(db, 'users', 'alice'), second));                            // immediately again
+      await new Promise((r) => setTimeout(r, 3200));
+      await assertSucceeds(updateDoc(doc(db, 'users', 'alice'), second));
+    });
+    it('the dust cooldown cannot be reset by an ordinary spending write', async () => {
+      await createAlice();
+      const db = alice().firestore();
+      await assertSucceeds(updateDoc(doc(db, 'users', 'alice'), dust('d_acolyte', 5)));
+      await assertFails(updateDoc(doc(db, 'users', 'alice'), { cinders: 400, lastDustAt: null }));
+    });
+  });
   it('the daily vigil can be claimed once, with a bounded amount', async () => {
     await createAlice();
     const db = alice().firestore();

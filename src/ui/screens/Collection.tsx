@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'preact/hooks';
+import { useMemo, useRef, useState } from 'preact/hooks';
 import { profile, setProfile, toast } from '../../state/store';
 import { TopBar } from '../Chrome';
 import { CardView } from '../Card';
@@ -56,7 +56,13 @@ export function Collection() {
   const cards = useMemo(() => applyFilters(f, p.collection), [f, p.collection]);
   const ownedCount = COLLECTIBLE_CARDS.filter((c) => p.collection[c.id]).length;
   const doUpgrade = async (id: string) => { try { setProfile(await upgradeCard(p, id)); sfx('levelup'); toast(`${getCard(id).name} reached level ${p.collection[id].level + 1}: ${LEVEL_NAMES[p.collection[id].level + 1]}`, 'reward'); } catch (e) { toast(friendlyError(e), 'error'); } };
-  const doDust = async (id: string) => { try { setProfile(await dustCard(p, id)); sfx('coin'); toast(`+${ECONOMY.dustValue[getCard(id).rarity]} cinders`, 'reward'); } catch (e) { toast(friendlyError(e), 'error'); } };
+  const dusting = useRef(false); // ignore clicks while a dust write is in flight so a stale profile is never written over a newer one
+  const doDust = async (id: string) => {
+    if (dusting.current) return; dusting.current = true;
+    try { setProfile(await dustCard(p, id)); sfx('coin'); toast(`+${ECONOMY.dustValue[getCard(id).rarity]} cinders`, 'reward'); }
+    catch (e) { toast(friendlyError(e), 'error'); }
+    finally { dusting.current = false; }
+  };
   return (
     <main class="screen wide">
       <TopBar title="Collection" />
