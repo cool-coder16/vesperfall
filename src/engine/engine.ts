@@ -337,7 +337,7 @@ function checkCondition(st: GameState, p: PlayerId, e: Effect, targetId?: string
 // ───────────────────────── effect application ─────────────────────────
 
 function applyEffectAction(st: GameState, p: PlayerId, source: Creature | null, level: number, act: EffectAction, targets: string[], sourceName: string): void {
-  const amt = (a: number, scale?: boolean) => (scale ? scaleAmount(a, level) : a);
+  const amt = (a: number, scale?: boolean) => (scale && a > 0 ? scaleAmount(a, level) : a);
   switch (act.kind) {
     case 'damage':
       for (const t of targets) {
@@ -449,6 +449,7 @@ function runEffects(st: GameState, p: PlayerId, source: Creature | null, trigger
   const chosen = opts?.chosen ?? {};
   for (const e of def.effects ?? []) {
     if (e.trigger !== trigger) continue;
+    if (e.minLevel && level < e.minLevel) continue;
     if (source && source.silenced && trigger !== 'onPlay') continue;
     if (e.oncePerGame && source) { if (source.firedOnce.includes(e.trigger)) continue; source.firedOnce.push(e.trigger); }
     const tgts = resolveTargets(st, p, source, e.target, chosen, opts?.triggering);

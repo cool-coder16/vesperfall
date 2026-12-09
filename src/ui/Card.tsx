@@ -2,7 +2,7 @@ import { useMemo } from 'preact/hooks';
 import { getCard, KEYWORD_HELP } from '../engine/cards';
 import { cardArtSVG } from '../art/cardArt';
 import { RARITY_THEME, levelTier } from '../art/palette';
-import { scaledCard } from '../engine/levels';
+import { scaledCard, cardText, levelRiders } from '../engine/levels';
 import { LEVEL_NAMES } from '../engine/levels';
 import type { Creature, GameState } from '../engine/types';
 import { effAttack, effHealth, effMaxHealth } from '../engine/engine';
@@ -45,8 +45,11 @@ export function CardView(p: CardProps) {
         {(p.showText ?? p.size !== 'xs') && (
           <div class="card-text">
             {kws.length > 0 && <div class="card-kws">{kws.map((k) => <b key={k} title={KEYWORD_HELP[k]}>{k}</b>)}</div>}
-            {def.text && <p>{def.text}</p>}
-            {p.size === 'l' && def.flavor && <em class="card-flavor">{def.flavor}</em>}
+            {def.text && <p>{cardText(def, level)}</p>}
+            {p.size === 'l'
+              ? levelRiders(def, level).map((r, i) => <p key={i} class={`card-rider ${r.active ? 'on' : 'off'}`}><b>Lv {r.level}</b> {r.note}</p>)
+              : (() => { const n = levelRiders(def, level).filter((r) => r.active).length; return n > 0 ? <p class="card-rider on" title="Open the card to read its level effects">+{n} level {n === 1 ? 'effect' : 'effects'}</p> : null; })()}
+            {p.size === 'l' && def.flavor && !def.effects?.some((e) => e.minLevel) && <em class="card-flavor">{def.flavor}</em>}
           </div>
         )}
         {def.type === 'creature' && (

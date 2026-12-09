@@ -113,6 +113,9 @@ input[type=range] { accent-color: var(--gold); width: 100%; }
 .rarity-gem { width: 6cqw; height: 6cqw; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff, var(--gem) 40%, #000 120%); box-shadow: 0 0 6px var(--gem); }
 .card-text { position: absolute; top: 84cqw; left: 6cqw; right: 6cqw; bottom: 16cqw; z-index: 4; font-size: 6.2cqw; line-height: 1.22; color: var(--ink); overflow: hidden; display: flex; flex-direction: column; gap: 1cqw; text-align: center; }
 .card-text p { margin: 0; }
+.card-rider { font-size: 0.84em; line-height: 1.15; color: var(--gold2); }
+.card-rider b { font-family: var(--font-display); letter-spacing: 0.05em; }
+.card-rider.off { opacity: 0.45; }
 .card-kws { display: flex; gap: 2cqw; justify-content: center; flex-wrap: wrap; }
 .card-kws b { font-family: var(--font-display); font-size: 5cqw; text-transform: uppercase; letter-spacing: 0.05em; color: var(--gold); background: rgba(243, 201, 105, 0.12); padding: 0 2cqw; border-radius: 3px; }
 .faction-umbral .card-kws b { color: #c9b0ff; background: rgba(155, 92, 255, 0.15); }

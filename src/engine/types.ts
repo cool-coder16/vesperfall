@@ -91,6 +91,9 @@ export interface Effect {
   then?: { action: EffectAction; target?: TargetSpec };
   /** Cap on how many times this effect may trigger per game. */
   oncePerGame?: boolean;
+  /** Level rider: the effect only happens when the card is at least this level. Shown on the card as `note`. */
+  minLevel?: number;
+  note?: string;
 }
 
 export interface CardDef {

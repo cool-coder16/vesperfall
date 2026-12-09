@@ -272,7 +272,7 @@ describe('card levels', () => {
     expect(scaleStat(5, 7)).toBe(9);
     expect(scaleStat(1, 3)).toBe(1);
     expect(scaleStat(0, 7)).toBe(0);
-    expect(scaleAmount(3, 1)).toBe(3); expect(scaleAmount(3, 4)).toBe(4); expect(scaleAmount(3, 7)).toBe(5);
+    expect(scaleAmount(3, 1)).toBe(3); expect(scaleAmount(3, 2)).toBe(3); expect(scaleAmount(3, 3)).toBe(4); expect(scaleAmount(3, 5)).toBe(5); expect(scaleAmount(3, 7)).toBe(6);
     for (let l = 1; l < 7; l++) expect(scaleStat(4, l + 1)).toBeGreaterThanOrEqual(scaleStat(4, l));
   });
   it('higher-level cards enter with bigger stats', () => {

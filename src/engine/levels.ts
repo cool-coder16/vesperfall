@@ -20,12 +20,21 @@ export function scaledCard(def: CardDef, level: number) {
   };
 }
 
-/** Effect amounts marked `scale: true` grow more slowly than stats: +1 at levels 4 and 7. */
+/** Effect amounts marked `scale: true` grow by +1 at levels 3, 5 and 7 (+3 at Ascendant). */
 export function scaleAmount(base: number, level: number): number {
-  let bonus = 0;
-  if (level >= 4) bonus++;
-  if (level >= 7) bonus++;
-  return base + bonus;
+  return base + Math.floor((Math.max(1, Math.min(RULES.maxLevel, level)) - 1) / 2);
+}
+
+/** Card text is written with `{n}` where a base amount scales: `Deal {3} damage` reads "Deal 5 damage" at level 7. */
+export function cardText(def: CardDef, level: number): string {
+  return def.text.replace(/\{(\d+)\}/g, (_, n) => String(scaleAmount(Number(n), level)));
+}
+
+/** Level riders on a card: extra effects that unlock at a level. `active` is whether this copy has them yet. */
+export function levelRiders(def: CardDef, level: number): { level: number; note: string; active: boolean }[] {
+  const out: { level: number; note: string; active: boolean }[] = [];
+  for (const e of def.effects ?? []) if (e.minLevel && e.note) out.push({ level: e.minLevel, note: e.note, active: level >= e.minLevel });
+  return out;
 }
 
 /** Duplicate cards consumed to reach the next level (index = current level). */
